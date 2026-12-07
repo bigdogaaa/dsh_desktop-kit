@@ -1,0 +1,29 @@
+- id: llm-pi-ai
+  config:
+    providers:
+      inference-server:
+        displayName: Qwen
+        api: openai-completions
+        baseURL: !!js process.env.DSH_KIT_QWEN_BASE_URL
+        apiKeyEnv: DSH_KIT_QWEN_API_KEY
+        maxRequestImages: 24
+        imageOffloadCountQuantum: 4
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        models:
+          - id: !!js process.env.DSH_KIT_QWEN_MODEL
+            name: Qwen
+            contextWindow: !!js Number(process.env.DSH_KIT_QWEN_CONTEXT)
+            maxTokens: 8192
+            input: [text, image]
+            reasoningEfforts: false
+            compat:
+              thinkingFormat: qwen-chat-template
+- id: agent-default-model
+  config:
+    provider: inference-server
+    model: !!js process.env.DSH_KIT_QWEN_MODEL
+- id: attachment-local
+  config:
+    maxImagesPerMessage: 24

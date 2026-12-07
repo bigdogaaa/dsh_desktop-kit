@@ -1,0 +1,8 @@
+.env
+.env.*
+node_modules/
+runtime/
+*.log
+*.bak
+*.key
+*.pem

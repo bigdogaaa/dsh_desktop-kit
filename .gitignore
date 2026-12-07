@@ -6,3 +6,7 @@ runtime/
 *.bak
 *.key
 *.pem
+/.state/
+**/.state/
+**/work/
+__pycache__/

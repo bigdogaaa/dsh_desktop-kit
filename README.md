@@ -1,61 +1,57 @@
-# DSH Desktop Kit
+# Codex Agent + Qwen
 
-给 Windows 上的 [DeepSeek Harness（DSH）桌面端](https://github.com/deepseek-ai/deepseek-harness) 安装工作区权限配置。仓库包含权限模块、安装脚本、启动脚本和 Qwen 接入示例。请先在目标机器安装 DSH 桌面端。原部署的 Qwen 服务、SSH 隧道和自动构建更新器需要独立配置。
+这个分支提供 Windows 上的 Codex CLI 启动器，以及可选的 T3 Code 桌面端和原版 Context Attachment Manager。Codex 负责工具调用与工作区沙箱，Qwen 由你自己的 vLLM 服务提供。此处的安装命令下载并校验固定版本的上游二进制。DSH 权限工具包见 [master 分支](https://github.com/bigdogaaa/dsh_desktop-kit/tree/master)。
 
-## 在另一台 Windows 机器上安装
+## 1. 拉取并配置模型服务
 
-需要 Git、Node.js 24 和 DSH 桌面端。权限模块在 DSH `0.2.3-alpha.4` 的桌面运行环境中验证过。其他版本取决于 DSH 的审批接口和内置插件是否兼容。
-
-在 PowerShell 中运行：
+准备 Git、Node.js 24、Windows OpenSSH，以及能在服务器运行 `python3` 的 SSH 账号。T3 安装包适用于 Windows x64，Codex CLI 安装器支持 Windows x64 和 ARM64。vLLM 要提供 OpenAI 兼容的 `/v1/models` 和 `/v1/responses`，并支持所用模型的工具调用。图片任务还需要模型和服务端都支持视觉输入。
 
 ```powershell
-git clone https://github.com/bigdogaaa/dsh_desktop-kit.git
+git clone --branch codex-agent --single-branch https://github.com/bigdogaaa/dsh_desktop-kit.git
 cd dsh_desktop-kit
-node --test
 
-$dshHome = Join-Path $env:USERPROFILE '.dsh-kit'
-$exportDir = Join-Path $env:USERPROFILE 'DSH Exports'
-node .\install.mjs --home $dshHome --exports $exportDir
+# 替换为你自己的值，在同一个 PowerShell 窗口启动。
+$env:CODEX_AGENT_SSH_HOST = 'my-vllm-host'
+$env:CODEX_AGENT_MODEL_PORT = '8000'
+$env:CODEX_AGENT_MODEL = 'your-served-model-id'
+$env:CODEX_AGENT_SERVER_KEY_FILE = '/path/to/credentials.env'
+
+ssh -o BatchMode=yes $env:CODEX_AGENT_SSH_HOST 'python3 --version'
 ```
 
-首次使用建议保留上面的独立配置目录 `.dsh-kit`。如果你省略 `--home`，安装器优先使用当前的 `DSH_HOME`，其次是 `~/.dsh`。省略 `--exports` 时使用所选配置目录下的 `local-exports`。
+在 Windows 的 SSH 配置里定义自己的服务器别名。服务器上的凭据文件应能被对应 SSH 账号读取，其中包含 `VLLM_API_KEY` 或 `API_KEY`。启动器在远端读取它，密钥留在服务器。工作区内容和工具结果会按任务需要发送到这台模型服务器。
 
-安装后从托盘完全退出原来的 DSH，把下面的 exe 路径换成这台机器上的实际路径，再启动：
+## 2. 安装和启动 Codex Agent
 
 ```powershell
-.\start-dsh.cmd 'C:\path\to\DSH.exe' $dshHome
+node .\codex-agent\launch.mjs install
+node .\codex-agent\launch.mjs check
+node .\codex-agent\launch.mjs chat "D:\YourProject"
 ```
 
-独立配置首次启动时需要选择或配置模型。若要连接自己的 Qwen 服务，可以按下节操作。
-
-## 连接自己的 Qwen 服务
-
-把 [Qwen 配置示例](config/qwen.patch.yml) 的内容合并到 `$dshHome\cordis.patch.yml`。如果文件已有同名 `id`，按项合并，避免重复添加。然后在**启动 DSH 的同一个 PowerShell 窗口**设置变量：
+`install` 下载并校验官方 Codex CLI 0.174.0。`check` 实际发送一次流式 Responses 请求，输出模型 ID 和服务端提供的上下文窗口。若已有独立的 Codex 二进制，可用 `CODEX_AGENT_BIN` 指定完整路径。会话保存在 `codex-agent/.state/home`，可用 `CODEX_AGENT_HOME` 指定别处。
 
 ```powershell
-$env:DSH_KIT_QWEN_BASE_URL = 'http://127.0.0.1:8000/v1'
-$env:DSH_KIT_QWEN_MODEL = 'your-served-model-id'
-$env:DSH_KIT_QWEN_CONTEXT = '32768'
-$env:DSH_KIT_QWEN_API_KEY = Read-Host '输入模型服务 API Key' -MaskInput
-.\start-dsh.cmd 'C:\path\to\DSH.exe' $dshHome
+node .\codex-agent\launch.mjs exec -C "D:\YourProject" --json "找出项目的测试入口"
+node .\codex-agent\launch.mjs resume "D:\YourProject"
 ```
 
-把 URL、模型 ID 和上下文长度都换成服务端实际值。若通过 SSH 隧道连接，先在目标机器建立隧道，再填隧道本地的 URL。示例把 DSH 的图片数量配置为最多 24 张，模型服务也需要支持这个数量。使用其他推理服务时，先确认它能接受 OpenAI 兼容的聊天请求和工具调用。普通模型响应和自动审核都走同一模型服务。
+交互模式允许在工作区写文件，越界时请求审批。批处理模式使用工作区沙箱，遇到需要审批的操作会返回错误。也可以从设置好环境变量的窗口运行 `codex-agent\Open-Codex-Qwen.cmd`。
 
-## 权限行为与自测
+## 3. 可选的 T3 Code 和压缩插件
 
-| 试什么 | 预期结果 |
-| --- | --- |
-| 让 DSH 读取当前工作区的一个文本文件 | 直接执行，工作区沙箱继续生效。 |
-| 让 DSH 加载已经安装的技能，或搜索已配置的插件目录 | 直接调用 DSH 的查看工具。 |
-| 明确让 DSH 把工作区里的 `sample.txt` 用 `export_file` 导出到配置的本机目录 | 边界审核通过后复制文件，无需点击。已有同名文件时保留原文件。PPT 也可用 `export_pptx`。 |
-| 让 DSH **申请**安装一个第三方插件，然后在桌面审批卡里点「拒绝」 | 安装在你的决定前暂停。拒绝后不会安装。 |
-| 让 DSH 发起全权限命令的申请 | 走桌面人工审批。可用无副作用的输出命令测试，并在卡片上点「拒绝」。 |
+继续在已配置 Qwen 的 PowerShell 窗口执行：
 
-自动放行目前只覆盖代码可以限制范围的动作。模型审核支持 `inference-server`，如超时、格式错误或无法确认用户意图，仍由桌面审批处理。模型能力与上下文配置由你连接的服务决定。
+```powershell
+node .\t3-code\launch.mjs install
+node .\t3-code\launch.mjs install-cam
+.\t3-code\Open-T3-Qwen.cmd "D:\YourProject"
+```
 
-## 更新与撤销
+- `install` 安装固定版本的 T3 Code 0.1.14 和 Codex CLI。只用终端时可以跳过这一节。
+- `install-cam` 调用官方发布的原版 Context Attachment Manager 0.14.0 安装命令，只使用 T3 自己的 Codex 配置。运行它之前请退出 T3。插件使用本机端口 17941 和 17942。若被占用，在安装和启动前都设置同一个 `T3_CAM_PORT`，并留出该端口和紧接的下一个端口。
+- T3 里选择 **Qwen SSH**，权限模式默认是 **Supervised**。启动器会在每次建立新的 SSH 连接后调用插件的原版配置命令，保持新连接经过插件。保留启动窗口，退出 T3 后启动器会关闭本次 SSH 桥接。
 
-- 更新工具包时在仓库目录执行 `git pull --ff-only`，用原来的参数再跑一遍 `install.mjs`，然后完全退出并重启 DSH。脚本会更新自己管理的配置区块。
-- 修改已有 `cordis.patch.yml` 前，脚本会在同目录生成备份。撤销时可恢复该备份，或只删除 `BEGIN dsh-desktop-kit` 与 `END dsh-desktop-kit` 之间的整个区块（含标记）。手工加进去的 Qwen 配置可单独移除。
-- 发现旧版权限插件时，安装脚本会提示使用独立的 `DSH_HOME`，避免重复注册。
+测试方法是在同一会话分几轮让 `view_image` 读取超过 24 张图，再执行 `/compact`，然后明确要求用 `cam_view_image` 回读第一张原图。插件会为早先轮次的图片保留可回取的引用。单次请求可用多少张新图仍由 vLLM 决定。
+
+启动器不随仓库分发模型、二进制、SSH 配置、个人插件状态或会话。当前使用的上游版本见 [Codex](https://github.com/openai/codex/releases/tag/rust-v0.174.0)、[T3 Code](https://github.com/pingdotgg/t3code/releases/tag/v0.1.14) 和 [Context Attachment Manager](https://github.com/chipfighter/context-attachment-manager/releases/tag/v0.14.0)。

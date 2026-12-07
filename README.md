@@ -1,26 +1,61 @@
 # DSH Desktop Kit
 
-给 Windows 上的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 桌面端加一层权限配置。默认使用工作区沙箱。已安装技能的加载和插件目录查询沿用 DSH 的正常工具流程。符合当前用户请求的文件可以经模型审核，复制到指定的本机目录。安装第三方插件和全权限命令走 DSH 桌面的审批卡。
+给 Windows 上的 [DeepSeek Harness（DSH）桌面端](https://github.com/deepseek-ai/deepseek-harness) 安装工作区权限配置。仓库包含权限模块、安装脚本、启动脚本和 Qwen 接入示例。请先在目标机器安装 DSH 桌面端。原部署的 Qwen 服务、SSH 隧道和自动构建更新器需要独立配置。
 
-## 安装
+## 在另一台 Windows 机器上安装
 
-准备 Node.js 24 和现有的 DSH 桌面端。权限模块在 DSH 0.2.3-alpha.4 上做过集成验证。新版本需要确认插件管理和审批接口兼容。建议首次用独立目录测试，旧版 DSH 需要完全退出后再启动。
+需要 Git、Node.js 24 和 DSH 桌面端。权限模块在 DSH `0.2.3-alpha.4` 的桌面运行环境中验证过。其他版本取决于 DSH 的审批接口和内置插件是否兼容。
 
-```powershell
-node .\install.mjs --home "$env:USERPROFILE\.dsh-kit" --exports "$env:USERPROFILE\Documents\DSH Exports"
-.\start-dsh.cmd "C:\path\to\DSH.exe" "$env:USERPROFILE\.dsh-kit"
-```
-
-默认配置目录为 `DSH_HOME`，未设置时为 `~/.dsh`。安装器保留已有配置，用标记区块管理自己的配置。已有配置发生修改时，会留下同目录备份。若已有旧版权限模块，请先在独立的 `DSH_HOME` 使用本仓库。要撤销，可恢复备份，或者移除 `cordis.patch.yml` 内的 `dsh-desktop-kit` 区块后重启。
-
-## 可选的 Qwen 接入
-
-把 [Qwen 配置示例](config/qwen.patch.yml) 的内容合并到所选 `DSH_HOME` 的 `cordis.patch.yml`，保留原有配置并避免重复的插件 ID。启动前在本机环境中设置 `DSH_KIT_QWEN_BASE_URL`、`DSH_KIT_QWEN_API_KEY`、`DSH_KIT_QWEN_MODEL` 和 `DSH_KIT_QWEN_CONTEXT`。URL 应指向自己的 OpenAI 兼容 API（例如 `http://127.0.0.1:8000/v1`）。模型名和上下文长度以服务端实际支持为准。24 张图也需要服务端与模型支持。
-
-自动审核目前接入 `inference-server` 模型，使用严格的 JSON 决策格式。模型超时、返回格式不匹配或无法判断时，DSH 会继续走正常审批。自动导出限于设置好的本机目录，不会覆盖已有文件。原部署的模型服务、SSH 隧道和自动构建更新器需要在各机器上独立配置。
-
-## 验证
+在 PowerShell 中运行：
 
 ```powershell
+git clone https://github.com/bigdogaaa/dsh_desktop-kit.git
+cd dsh_desktop-kit
 node --test
+
+$dshHome = Join-Path $env:USERPROFILE '.dsh-kit'
+$exportDir = Join-Path $env:USERPROFILE 'DSH Exports'
+node .\install.mjs --home $dshHome --exports $exportDir
 ```
+
+首次使用建议保留上面的独立配置目录 `.dsh-kit`。如果你省略 `--home`，安装器优先使用当前的 `DSH_HOME`，其次是 `~/.dsh`。省略 `--exports` 时使用所选配置目录下的 `local-exports`。
+
+安装后从托盘完全退出原来的 DSH，把下面的 exe 路径换成这台机器上的实际路径，再启动：
+
+```powershell
+.\start-dsh.cmd 'C:\path\to\DSH.exe' $dshHome
+```
+
+独立配置首次启动时需要选择或配置模型。若要连接自己的 Qwen 服务，可以按下节操作。
+
+## 连接自己的 Qwen 服务
+
+把 [Qwen 配置示例](config/qwen.patch.yml) 的内容合并到 `$dshHome\cordis.patch.yml`。如果文件已有同名 `id`，按项合并，避免重复添加。然后在**启动 DSH 的同一个 PowerShell 窗口**设置变量：
+
+```powershell
+$env:DSH_KIT_QWEN_BASE_URL = 'http://127.0.0.1:8000/v1'
+$env:DSH_KIT_QWEN_MODEL = 'your-served-model-id'
+$env:DSH_KIT_QWEN_CONTEXT = '32768'
+$env:DSH_KIT_QWEN_API_KEY = Read-Host '输入模型服务 API Key' -MaskInput
+.\start-dsh.cmd 'C:\path\to\DSH.exe' $dshHome
+```
+
+把 URL、模型 ID 和上下文长度都换成服务端实际值。若通过 SSH 隧道连接，先在目标机器建立隧道，再填隧道本地的 URL。示例把 DSH 的图片数量配置为最多 24 张，模型服务也需要支持这个数量。使用其他推理服务时，先确认它能接受 OpenAI 兼容的聊天请求和工具调用。普通模型响应和自动审核都走同一模型服务。
+
+## 权限行为与自测
+
+| 试什么 | 预期结果 |
+| --- | --- |
+| 让 DSH 读取当前工作区的一个文本文件 | 直接执行，工作区沙箱继续生效。 |
+| 让 DSH 加载已经安装的技能，或搜索已配置的插件目录 | 直接调用 DSH 的查看工具。 |
+| 明确让 DSH 把工作区里的 `sample.txt` 用 `export_file` 导出到配置的本机目录 | 边界审核通过后复制文件，无需点击。已有同名文件时保留原文件。PPT 也可用 `export_pptx`。 |
+| 让 DSH **申请**安装一个第三方插件，然后在桌面审批卡里点「拒绝」 | 安装在你的决定前暂停。拒绝后不会安装。 |
+| 让 DSH 发起全权限命令的申请 | 走桌面人工审批。可用无副作用的输出命令测试，并在卡片上点「拒绝」。 |
+
+自动放行目前只覆盖代码可以限制范围的动作。模型审核支持 `inference-server`，如超时、格式错误或无法确认用户意图，仍由桌面审批处理。模型能力与上下文配置由你连接的服务决定。
+
+## 更新与撤销
+
+- 更新工具包时在仓库目录执行 `git pull --ff-only`，用原来的参数再跑一遍 `install.mjs`，然后完全退出并重启 DSH。脚本会更新自己管理的配置区块。
+- 修改已有 `cordis.patch.yml` 前，脚本会在同目录生成备份。撤销时可恢复该备份，或只删除 `BEGIN dsh-desktop-kit` 与 `END dsh-desktop-kit` 之间的整个区块（含标记）。手工加进去的 Qwen 配置可单独移除。
+- 发现旧版权限插件时，安装脚本会提示使用独立的 `DSH_HOME`，避免重复注册。

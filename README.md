@@ -59,3 +59,7 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '输入模型服务 API Key' -MaskInput
 - 更新工具包时在仓库目录执行 `git pull --ff-only`，用原来的参数再跑一遍 `install.mjs`，然后完全退出并重启 DSH。脚本会更新自己管理的配置区块。
 - 修改已有 `cordis.patch.yml` 前，脚本会在同目录生成备份。撤销时可恢复该备份，或只删除 `BEGIN dsh-desktop-kit` 与 `END dsh-desktop-kit` 之间的整个区块（含标记）。手工加进去的 Qwen 配置可单独移除。
 - 发现旧版权限插件时，安装脚本会提示使用独立的 `DSH_HOME`，避免重复注册。
+
+## 对话内插件安装审批
+
+独立插件 [DSH Reviewed Install](plugins/dsh-reviewed-install/README.md) 接入 DSH 原生插件市场和安装流程。它用 `plugin_vet` 审查安装包，再用 `dsh-auto-review` 判断低风险安装是否符合用户的请求。审查有疑问或需要确认时转交 DSH 审批卡。

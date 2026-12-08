@@ -1,0 +1,9 @@
+- insert:
+    - id: reviewed-install-vet
+      name: dsh-security-pack
+      config:
+        vet:
+          gate:
+            policy: deny
+    - id: reviewed-plugin-install
+      name: dsh-reviewed-install

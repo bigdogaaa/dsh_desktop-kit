@@ -6,3 +6,5 @@ runtime/
 *.bak
 *.key
 *.pem
+*.tgz
+plugins/dsh-local-codex/dist/

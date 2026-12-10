@@ -1,0 +1,15 @@
+{
+  "name": "dsh-workspace-approval",
+  "version": "0.1.0",
+  "description": "Scoped export and boundary review for DeepSeek Harness workspaces",
+  "type": "module",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "files": ["index.mjs", "cordis.patch.yml", "README.md"],
+  "engines": { "dsh": "0.2.3-alpha.4" },
+  "dsh": { "manifestVersion": 1, "bundle": { "patch": "./cordis.patch.yml" } }
+}

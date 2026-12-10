@@ -67,7 +67,7 @@ const updated = start < 0
 
 await mkdir(home, { recursive: true });
 await mkdir(output, { recursive: true });
-const pluginInput = new URL('./dsh-boundary-approval.mjs', import.meta.url);
+const pluginInput = new URL('./plugins/dsh-workspace-approval/index.mjs', import.meta.url);
 const pluginPath = join(home, plugin);
 const pluginSource = await readFile(pluginInput, 'utf8');
 if (await readFile(pluginPath, 'utf8').catch(error => {

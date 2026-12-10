@@ -1,0 +1,35 @@
+.field {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 12px;
+  max-width: 32rem;
+}
+
+.field select {
+  min-height: 32px;
+  padding: 4px 8px;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l4);
+  border-radius: var(--dsw-radius-md);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.875em;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.catalogStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 0.875em;
+}
+
+.runtimePath {
+  overflow-wrap: anywhere;
+}

@@ -2,6 +2,18 @@
 
 给 Windows 上的 [DeepSeek Harness（DSH）桌面端](https://github.com/deepseek-ai/deepseek-harness) 安装工作区权限配置。仓库包含权限模块、安装脚本、启动脚本和 Qwen 接入示例。请先在目标机器安装 DSH 桌面端。原部署的 Qwen 服务、SSH 隧道和自动构建更新器需要独立配置。
 
+## 插件架构
+
+三个插件各自打包，由 DSH 按 Profile 加载。仓库里的 Qwen 示例和 Windows 启动脚本属于部署配置，不需要编进插件。
+
+| 插件 | 职责和接入点 |
+| --- | --- |
+| [本机 Codex](plugins/dsh-local-codex/README.md) | 通过 DSH 子智能体服务注册 `subagent_codex`，通过插件配置页和 Typert API 读取本机 Codex 的模型列表。 |
+| [工作区审批](plugins/dsh-workspace-approval/README.md) | 通过 DSH 审批接口处理可限定范围的工作区操作和文件导出。 |
+| [插件安装审批](plugins/dsh-reviewed-install/README.md) | 复用 DSH 插件市场、安装器、`plugin_vet` 和 `dsh-auto-review`，负责对话内的第三方插件安装。 |
+
+可以在同一个 Profile 组合三个插件，也可以分别安装和卸载。涉及 DSH API 的适配代码留在各自的插件内。安装前按各插件 README 核对兼容版本。此分支的首次部署可以用 `git clone --branch reviewed-install https://github.com/bigdogaaa/dsh_desktop-kit.git`。
+
 ## 在另一台 Windows 机器上安装
 
 需要 Git、Node.js 24 和 DSH 桌面端。权限模块在 DSH `0.2.3-alpha.4` 的桌面运行环境中验证过。其他版本取决于 DSH 的审批接口和内置插件是否兼容。
@@ -11,7 +23,7 @@
 ```powershell
 git clone https://github.com/bigdogaaa/dsh_desktop-kit.git
 cd dsh_desktop-kit
-node --test
+node --test install.test.mjs
 
 $dshHome = Join-Path $env:USERPROFILE '.dsh-kit'
 $exportDir = Join-Path $env:USERPROFILE 'DSH Exports'

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -22,4 +22,13 @@ test('installs the policy without replacing existing settings or adding duplicat
   install();
   assert.equal(await readFile(config, 'utf8'), active);
   assert.equal((await readdir(home)).filter(file => file.endsWith('.bak')).length, 1);
+});
+
+test('standalone workspace plugin initializes its default export directory', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-boundary-plugin-'));
+  const entry = new URL('./plugins/dsh-workspace-approval/index.mjs', import.meta.url);
+  execFileSync(process.execPath, ['--input-type=module', '-e',
+    'const plugin = await import(process.argv[1]); await plugin.apply({ inject() {} });',
+    entry.href], { env: { ...process.env, DSH_HOME: home } });
+  assert((await stat(join(home, 'local-exports'))).isDirectory());
 });

@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { copyFile, lstat, open, realpath } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -103,8 +103,9 @@ function nativeApprovalJob(request, agent) {
   }
 }
 
-export function apply(ctx, config = {}) {
+export async function apply(ctx, config = {}) {
   const output = resolve(config.output ?? join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'local-exports'));
+  if (config.output === undefined) await mkdir(output, { recursive: true });
   const pending = new WeakMap();
   ctx.inject(['tools', 'approval', 'llm', 'workingDirectory', 'permissionPresets'], scope => {
     function keepSandbox(agent) {

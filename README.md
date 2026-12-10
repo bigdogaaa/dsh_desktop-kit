@@ -21,7 +21,7 @@
 在 PowerShell 中运行：
 
 ```powershell
-git clone https://github.com/bigdogaaa/dsh_desktop-kit.git
+git clone --branch reviewed-install https://github.com/bigdogaaa/dsh_desktop-kit.git
 cd dsh_desktop-kit
 node --test install.test.mjs
 
@@ -39,6 +39,35 @@ node .\install.mjs --home $dshHome --exports $exportDir
 ```
 
 独立配置首次启动时需要选择或配置模型。若要连接自己的 Qwen 服务，可以按下节操作。
+
+## 恢复日常桌面菜单
+
+上面的 `install.mjs` 只安装工作区权限配置和插件市场入口。Agent Teams、PPT 工作台、输入框模式切换，以及 Office 和 Mermaid 预览由各自的插件提供。要在另一台机器恢复这些入口，请使用与桌面启动器相同的 `DSH_HOME` 和 `desktop` Profile。
+
+先用上面的启动命令打开一次桌面端，让它创建桌面配置，然后从托盘完全退出。使用 DSH `0.2.3-alpha.4` 的 CLI，在同一个 PowerShell 窗口安装以下固定版本。
+
+```powershell
+$env:DSH_HOME = $dshHome
+dsh plugin --profile desktop add --save-exact `
+  '@nanmicoder/dsh-agent-teams@0.1.32' `
+  'dsh-ppt-maker@2.1.0' `
+  '@copylee/dsh-office@1.2.2' `
+  'dsh-mermaid@0.5.3' `
+  'dsh-task-mode-switch@1.0.2' `
+  '@deepseek-ai/dsh-office-frame-forwarding-bundle@0.2.3-alpha.4'
+```
+
+如果终端没有 `dsh`，可把上述命令的 `dsh` 换成 `npx --yes --package @deepseek-ai/dsh@0.2.3-alpha.4 dsh`。装完后用原来的 `start-dsh.cmd` 重新启动。
+
+| 要找的入口 | 来源 |
+| --- | --- |
+| Agent Teams 协作面板 | `@nanmicoder/dsh-agent-teams` |
+| 右侧 PPT 工作台 | `dsh-ppt-maker`，打开或创建 PPT 工程后查看 |
+| 输入框模式切换和 AUTO | `dsh-task-mode-switch` |
+| Office 文件和 Mermaid 图预览 | `@copylee/dsh-office`、DSH 原生 Office 预览 Bundle 和 `dsh-mermaid`，打开对应文件或图时显示 |
+| 插件页里的 Codex 模型、强度和权限设置 | [本机 Codex 插件](plugins/dsh-local-codex/README.md)，需另外打包并加入同一个 `desktop` Profile |
+
+如果已经装过某项，先在桌面「插件」页检查是否启用。若命令显示安装成功但桌面没变化，用 `dsh plugin --profile desktop list --depth 0` 检查插件是否装进了启动器正在使用的配置目录。
 
 ## 连接自己的 Qwen 服务
 

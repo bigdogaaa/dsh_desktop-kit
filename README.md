@@ -1,5 +1,11 @@
 # DSH Desktop Kit
 
+## 使用原生桌面端和共享检索
+
+保留原生 DSH Desktop、原有模型配置和本机插件。需要服务端搜索时，按 [共享检索接入说明](https://github.com/bigdogaaa/agent-infrastructure/blob/main/docs/dsh-native.md) 将 [SSH MCP 配置](https://github.com/bigdogaaa/agent-infrastructure/blob/main/clients/dsh-ssh.patch.yml) 合并到当前 DSH_HOME 的 `profiles/desktop/cordis.patch.yml`，替换 SSH 目标和服务端路径。请先备份原文件，避免覆盖已有设置。
+
+完全退出桌面端后重新打开，用新会话核对 `mcp__research__web_search` 和 `mcp__research__open_page`。原生桌面继续处理本机文件、终端、Git 和 Office。无需安装远程桌面外壳或设备共享服务。回退时恢复补丁备份并重启。
+
 给 Windows 上的 [DeepSeek Harness（DSH）桌面端](https://github.com/deepseek-ai/deepseek-harness) 安装工作区权限配置。仓库包含权限模块、安装脚本、启动脚本和 Qwen 接入示例。请先在目标机器安装 DSH 桌面端。原部署的 Qwen 服务、SSH 隧道和自动构建更新器需要独立配置。
 
 ## 插件架构

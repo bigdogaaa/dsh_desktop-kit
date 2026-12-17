@@ -1,6 +1,8 @@
 # DSH Desktop Kit
 
-在另一台 Windows 机器恢复 [DSH 原生桌面端](https://github.com/deepseek-ai/deepseek-harness) 的日常插件、菜单、工作区审批和长任务能力。完整安装会准备 13 个桌面组件包，另外加载本仓库的审批、上下文预览、循环提醒和任务分工。可选用现有模型、直连 Qwen 或通过 SSH 连接 Qwen。
+[维护交接与测试记录](HANDOFF.md) 涵盖 Qwen 推理档位、审批迁移、Codex 子智能体取舍和 Windows 电脑操作性能排查。
+
+在另一台 Windows 机器恢复 [DSH 原生桌面端](https://github.com/deepseek-ai/deepseek-harness) 的日常插件、菜单和长任务能力。完整安装会准备 13 个桌面组件包，另外加载本仓库的上下文预览、循环提醒和任务分工。可选用现有模型、直连 Qwen 或通过 SSH 连接 Qwen。
 
 ## 首次安装
 
@@ -22,7 +24,7 @@ npm run desktop -- --home $dshHome
 
 完整安装使用固定版本的 pnpm 准备 DSH 的 `profiles/desktop`，禁用依赖安装脚本。本地构建 Codex 插件，打包两个本地扩展到配置目录的 `kit-packages`。保留仓库、`node_modules` 和这些归档供启动和后续更新使用。若原配置里有来源不同的插件或关闭的同名插件，安装器会提示冲突，可改用独立目录。已有基础版安装可以在原 `--home` 上升级。
 
-只想要权限、市场和三个优化插件时，可以直接用 `node install.mjs --home $dshHome`。这条轻量命令不会给新配置安装完整桌面菜单。可用 `--exports` 指定导出目录，默认在所选配置下的 `local-exports`。
+只想要权限、市场和三个优化插件时，可以直接用 `node install.mjs --home $dshHome`。这条轻量命令不会给新配置安装完整桌面菜单。可用 `--exports` 设置启动器传递的 `DSH_PPT_EXPORT_DIR`，默认在所选配置下的 `local-exports`。
 
 ## 连接 Qwen
 
@@ -48,6 +50,10 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 
 ## 安装后检查
 
+使用 Qwen4 直连时，点击输入框的模型名称，在推理强度菜单选择 Off、Low、High 或 Xhigh。默认 High。模板通过 `chat_template_kwargs.reasoning_effort` 和 `enable_thinking` 同时传递档位和开关。接入其他模型前请核对服务端支持的档位。
+
+新会话默认使用工作区写入。手动确认「自动审查」后，当前会话在后续步骤和工具调用中保留该选择。此模式退出工作区沙箱，交由 DSH 原生审查器逐次判断，仍可能需要人工确认。选择「完全访问」后，套件不会再强制切回工作区写入。要回到沙箱，请在权限菜单选择「工作区写入」。
+
 | 位置 | 应具备的能力 |
 | --- | --- |
 | 输入框和协作面板 | 自动模式切换 1.0.2、Agent Teams 0.1.32 |
@@ -66,7 +72,6 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 | 插件 | 职责和接入点 |
 | --- | --- |
 | [本机 Codex](plugins/dsh-local-codex/README.md) | 通过 DSH 子智能体服务注册 `subagent_codex`，通过插件配置页和 Typert API 读取本机 Codex 的模型列表。 |
-| [工作区审批](plugins/dsh-workspace-approval/README.md) | 通过 DSH 审批接口处理可限定范围的工作区操作和文件导出。 |
 | [插件安装审批](plugins/dsh-reviewed-install/README.md) | 复用 DSH 插件市场、安装器、`plugin_vet` 和 `dsh-auto-review`，负责对话内的第三方插件安装。 |
 | [大段结果预览](plugins/dsh-context-preview/README.md) | 用原生会话存储保留长文本，给模型看首尾、缺失行号和完整文件路径。 |
 | [循环提醒](plugins/dsh-loop-guide/README.md) | 主会话连续代码异常或交替查询没有进展时，给出一次提示。 |
@@ -82,17 +87,16 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 
 ## 权限行为与自测
 
+套件已移除工作区审批插件。升级时安装器会取消注册旧插件，保留原导出目录和文件。`export_file` 和 `export_pptx` 已下线。PPT 工作台仍可使用 `ppt_export`。工具调用按 DSH 权限设置处理。
+
 | 试什么 | 预期结果 |
 | --- | --- |
 | 让 DSH 读取当前工作区的一个文本文件 | 直接执行，工作区沙箱继续生效。 |
-| 让 DSH 加载已经安装的技能，或搜索已配置的插件目录 | 直接调用 DSH 的查看工具。 |
-| 明确让 DSH 把工作区里的 `sample.txt` 用 `export_file` 导出到配置的本机目录 | 边界审核通过后复制文件，无需点击。已有同名文件时保留原文件。PPT 也可用 `export_pptx`。 |
+| 让 DSH 加载已经安装的技能，或搜索已配置的插件目录 | 使用 DSH 查看工具，按当前权限设置审批。 |
 | 让 DSH **申请**安装一个第三方插件，然后在桌面审批卡里点「拒绝」 | 有风险或无法确认时出现审批卡。拒绝后不会安装。 |
 | 让 DSH 发起全权限命令的申请 | 走桌面人工审批。可用无副作用的输出命令测试，并在卡片上点「拒绝」。 |
 
-自动放行目前只覆盖代码可以限制范围的动作。模型审核支持 `inference-server`，如超时、格式错误或无法确认用户意图，仍由桌面审批处理。模型能力与上下文配置由你连接的服务决定。
-
-完整安装还提供 [对话内审包](plugins/dsh-reviewed-install/README.md)。原生市场搜索后，`install_reviewed_plugin` 对指定包执行静态审查和模型审核，仅明确允许的低风险安装可自动通过。工作区沙箱保留，全权限预设仍需人工确认。
+完整安装还提供 [对话内审包](plugins/dsh-reviewed-install/README.md)。原生市场搜索后，`install_reviewed_plugin` 对指定包执行静态审查和模型审核，仅明确允许的低风险安装可自动通过。此插件独立于工作区审批插件。
 
 ## 更新、回退与测试
 

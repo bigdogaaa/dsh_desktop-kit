@@ -48,8 +48,8 @@ export function desktopSettings(patch, has) {
 export function profileFor(manifest, packed) {
   const prior = manifest.dsh?.profile?.bundles ?? [];
   if (!Array.isArray(prior) || prior.some(n => typeof n !== 'string')) throw Error('无法识别 desktop 的 bundles');
-  if (prior.includes('@deepseek-ai/dsh-subagent-codex') || prior.includes('dsh-workspace-approval'))
-    throw Error('当前 Profile 已启用同名 Codex 或工作区审批。请使用独立的 --home，避免重复注册。');
+  if (prior.includes('@deepseek-ai/dsh-subagent-codex'))
+    throw Error('当前 Profile 已启用同名 Codex。请使用独立的 --home，避免重复注册。');
   const deps = { ...manifest.dependencies };
   for (const [id, spec] of Object.entries({ ...community, ...packed })) {
     if (deps[id] && !prior.includes(id)) throw Error('已有但未启用的插件，请先在桌面确认或使用独立目录 ' + id);

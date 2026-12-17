@@ -24,7 +24,10 @@ const profile = join(home, 'profiles/desktop');
 const profilePatch = await optional(join(profile, 'cordis.patch.yml')) ?? '';
 const outside = remainder + '\n' + profilePatch;
 const has = id => new RegExp('^\\s*-?\\s*id:\\s*["\']?' + id + '["\']?\\s*(?:#.*)?$', 'm').test(outside);
-const output = resolve(values.exports ?? JSON.parse(managed.match(/^ +output: (".*")\s*$/m)?.[1] ?? 'null') ?? join(home, 'local-exports'));
+// Preserve the launcher's export directory when migrating older managed profiles.
+const savedOutput = managed.match(/^# DSH_PPT_EXPORT_DIR: (".*")\s*$/m)?.[1]
+  ?? managed.match(/name: \.\/dsh-kit-boundary\.mjs\s+config:\s+output: (".*")\s*$/m)?.[1];
+const output = resolve(values.exports ?? JSON.parse(savedOutput ?? 'null') ?? join(home, 'local-exports'));
 const full = values.desktop || managed.includes('# desktop profile');
 const qwen = values.qwen || managed.includes('# Qwen connection');
 const manifest = JSON.parse(await optional(join(profile, 'package.json')) ?? '{}');
@@ -33,16 +36,15 @@ if (managed.includes('# desktop profile')) {
   const disabled = bundles.filter(id => !prior.includes(id));
   if (disabled.length) throw Error('检测到已停用或缺失的桌面组件，未自动重新启用。请先在桌面检查或使用独立目录 ' + disabled.join(', '));
 }
-if (['qwen-boundary-approval','qwen-ask-to-install-plugin','dsh-kit-boundary','dsh-kit-plugin-manager',
-  'dsh-kit-plugin-discovery'].some(has) || prior.includes('dsh-workspace-approval')) {
-  throw Error('An existing DSH boundary overlay was found. Use a separate DSH_HOME to avoid duplicate tool registrations.');
+if (['qwen-ask-to-install-plugin','dsh-kit-plugin-manager','dsh-kit-plugin-discovery'].some(has)) {
+  throw Error('An existing DSH plugin manager overlay was found. Use a separate DSH_HOME to avoid duplicate tool registrations.');
 }
 if (qwen && ['llm-pi-ai','agent-default-model','attachment-local','compaction-basic'].some(has))
   throw Error('已有模型配置。请用独立的 --home 安装 Qwen，或保留原模型并省略 --qwen。');
 
 await mkdir(home, { recursive: true });
 await mkdir(output, { recursive: true });
-const sources = new Map([['dsh-kit-boundary', 'plugins/dsh-workspace-approval/index.mjs']]);
+const sources = new Map();
 const extras = [];
 for (const id of ['dsh-context-preview','dsh-loop-guide','dsh-task-flow']) {
   if (prior.includes(id) || has(id)) continue;
@@ -76,7 +78,7 @@ if (!has('plugin-market')) {
           - ${catalog}`);
 }
 if (!marketBundle && !has('ui-plugin-market')) extras.push("    - id: ui-plugin-market\n      name: '@deepseek-ai/dsh-client-ui-plugin-market'");
-const block = [begin, `- id: permission
+const block = [begin, `# DSH_PPT_EXPORT_DIR: ${JSON.stringify(output)}`, `- id: permission
   config:
     defaultPreset: workspace-write
     presets:
@@ -90,10 +92,6 @@ const block = [begin, `- id: permission
         sandbox: danger-full-access
         approval: ask
 - insert:
-    - id: dsh-kit-boundary
-      name: ./dsh-kit-boundary.mjs
-      config:
-        output: ${JSON.stringify(output)}
     - id: dsh-kit-plugin-manager
       name: '@deepseek-ai/dsh-plugin-manager/tools'
     - id: dsh-kit-plugin-discovery

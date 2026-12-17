@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -16,7 +16,8 @@ test('installs the policy without replacing existing settings or adding duplicat
   assert(active.startsWith('# existing DSH settings'));
   assert.match(active, /defaultPreset: workspace-write/);
   assert.match(active, /dsh-plugin-manager\/tools/);
-  assert.match(active, /dsh-kit-boundary\.mjs/);
+  assert.doesNotMatch(active, /dsh-kit-boundary|dsh-workspace-approval/);
+  assert(!(await readdir(home)).includes('dsh-kit-boundary.mjs'));
   const backup = (await readdir(home)).find(file => file.endsWith('.bak'));
   assert.equal(await readFile(join(home, backup), 'utf8'), original);
   install();
@@ -24,11 +25,23 @@ test('installs the policy without replacing existing settings or adding duplicat
   assert.equal((await readdir(home)).filter(file => file.endsWith('.bak')).length, 1);
 });
 
-test('standalone workspace plugin initializes its default export directory', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'dsh-boundary-plugin-'));
-  const entry = new URL('./plugins/dsh-workspace-approval/index.mjs', import.meta.url);
-  execFileSync(process.execPath, ['--input-type=module', '-e',
-    'const plugin = await import(process.argv[1]); await plugin.apply({ inject() {} });',
-    entry.href], { env: { ...process.env, DSH_HOME: home } });
-  assert((await stat(join(home, 'local-exports'))).isDirectory());
+test('migration drops the managed approval plugin and keeps the export directory and user settings', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'dsh-upgrade-'));
+  const config = join(home, 'cordis.patch.yml');
+  const dir = join(home, 'existing exports');
+  const original = ['# BEGIN dsh-desktop-kit', '- insert:', '    - id: dsh-kit-boundary',
+    '      name: ./dsh-kit-boundary.mjs', '      config:', '        output: ' + JSON.stringify(dir),
+    '# END dsh-desktop-kit', '- id: user-plugin', '  config:', '    output: "unrelated"', ''].join('\n');
+  await writeFile(config, original);
+  const install = () => execFileSync(process.execPath, ['install.mjs', '--home', home], { cwd: import.meta.dirname });
+  install();
+  const active = await readFile(config, 'utf8');
+  assert.doesNotMatch(active, /dsh-kit-boundary|dsh-workspace-approval/);
+  assert(active.endsWith('- id: user-plugin\n  config:\n    output: "unrelated"\n'));
+  const { connection } = await import('./start.mjs');
+  assert.equal((await connection(home, {})).env.DSH_PPT_EXPORT_DIR, dir);
+  await writeFile(join(dir, 'existing.txt'), 'keep');
+  install();
+  assert.equal(await readFile(join(dir, 'existing.txt'), 'utf8'), 'keep');
+  assert.equal(await readFile(config, 'utf8'), active);
 });

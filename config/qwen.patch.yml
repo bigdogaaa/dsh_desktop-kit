@@ -7,6 +7,7 @@
         api: openai-completions
         baseURL: !!js process.env.DSH_KIT_QWEN_BASE_URL
         apiKeyEnv: DSH_KIT_QWEN_API_KEY
+        reasoning: high
         maxRequestImages: 24
         imageOffloadCountQuantum: 4
         compat:
@@ -18,9 +19,17 @@
             contextWindow: !!js Number(process.env.DSH_KIT_QWEN_CONTEXT)
             maxTokens: 8192
             input: [text, image]
-            reasoningEfforts: false
+            reasoningEfforts:
+              'off': 'off'
+              low: low
+              high: high
+              xhigh: xhigh
             compat:
-              thinkingFormat: qwen-chat-template
+              thinkingFormat: chat-template
+              chatTemplateKwargs:
+                enable_thinking: { $var: thinking.enabled }
+                reasoning_effort: { $var: thinking.effort }
+                preserve_thinking: true
 - id: agent-default-model
   config:
     provider: inference-server

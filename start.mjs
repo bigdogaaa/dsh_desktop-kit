@@ -8,7 +8,8 @@ import { optional } from './desktop.mjs';
 
 export async function connection(home, env, bridgeFactory) {
   const config = await optional(join(home, 'cordis.patch.yml')) ?? '';
-  const output = config.match(/^ +output: (".*")\s*$/m)?.[1];
+  const output = config.match(/^# DSH_PPT_EXPORT_DIR: (".*")\s*$/m)?.[1]
+    ?? config.match(/name: \.\/dsh-kit-boundary\.mjs\s+config:\s+output: (".*")\s*$/m)?.[1];
   const options = { ...env, DSH_HOME: home, DSH_TASK_DATA: env.DSH_TASK_DATA ?? '1' };
   if (output) options.DSH_PPT_EXPORT_DIR = JSON.parse(output);
   if (!config.includes('# Qwen connection')) return { env: options };

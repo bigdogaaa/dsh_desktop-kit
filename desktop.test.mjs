@@ -102,6 +102,11 @@ test('direct configuration uses actual context, leaving unowned model settings a
   assert.doesNotMatch(first,/^\[\]/m);
   assert.match(first,/maxRequestImages: 24/);
   assert.match(first,/maxImagesPerMessage: 24/);
+  assert.match(first,/reasoning: high\b/);
+  assert.match(first,/reasoningEfforts:\s+'off': 'off'\s+low: low\s+high: high\s+xhigh: xhigh/);
+  assert.match(first,/thinkingFormat: chat-template\s+chatTemplateKwargs:/);
+  assert.match(first,/enable_thinking: \{ \$var: thinking\.enabled \}/);
+  assert.match(first,/reasoning_effort: \{ \$var: thinking\.effort \}/);
   assert.match(first,/compaction-basic/);
   assert.match(first,/3000000/);
   assert.match(first,/dsh-kit-transport-headers/);

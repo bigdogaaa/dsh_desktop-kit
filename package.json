@@ -1,0 +1,16 @@
+{
+  "name": "dsh-desktop-kit",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1"
+  },
+  "scripts": {
+    "desktop": "node install.mjs --desktop",
+    "test": "node --test install.test.mjs desktop.test.mjs plugins/dsh-context-preview/index.test.mjs plugins/dsh-loop-guide/index.test.mjs plugins/dsh-task-flow/*.test.mjs"
+  },
+  "dependencies": {
+    "chrome-devtools-mcp": "1.15.0",
+    "pnpm": "11.28.5"
+  }
+}

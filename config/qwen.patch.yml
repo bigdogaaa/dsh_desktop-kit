@@ -2,6 +2,7 @@
   config:
     providers:
       inference-server:
+        streamIdleTimeoutMs: !!js 'Number(process.env.DSH_KIT_QWEN_CONTEXT) >= 900000 ? 3000000 : 300000'
         displayName: Qwen
         api: openai-completions
         baseURL: !!js process.env.DSH_KIT_QWEN_BASE_URL
@@ -27,3 +28,6 @@
 - id: attachment-local
   config:
     maxImagesPerMessage: 24
+- id: compaction-basic
+  config:
+    auto: !!js Number(process.env.DSH_KIT_QWEN_CONTEXT) < 900000

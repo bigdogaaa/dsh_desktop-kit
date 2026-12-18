@@ -2,11 +2,11 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { bundles, desktopSettings, optional, replace, restoreDesktop } from './desktop.mjs';
+import { bundles, desktopSettings, optional, replace, restoreDesktop, windowsHelper } from './desktop.mjs';
 
 const { values } = parseArgs({
   options: { home: { type: 'string' }, exports: { type: 'string' },
-    desktop: { type: 'boolean' }, qwen: { type: 'boolean' } },
+    desktop: { type: 'boolean' }, qwen: { type: 'boolean' }, 'computer-use': { type: 'boolean' } },
   allowPositionals: false,
 });
 const home = resolve(values.home ?? process.env.DSH_HOME ?? join(homedir(), '.dsh'));
@@ -29,6 +29,7 @@ const savedOutput = managed.match(/^# DSH_PPT_EXPORT_DIR: (".*")\s*$/m)?.[1]
   ?? managed.match(/name: \.\/dsh-kit-boundary\.mjs\s+config:\s+output: (".*")\s*$/m)?.[1];
 const output = resolve(values.exports ?? JSON.parse(savedOutput ?? 'null') ?? join(home, 'local-exports'));
 const full = values.desktop || managed.includes('# desktop profile');
+if (values['computer-use'] && !full) throw Error('--computer-use 需要完整桌面安装，请同时指定 --desktop。');
 const qwen = values.qwen || managed.includes('# Qwen connection');
 const manifest = JSON.parse(await optional(join(profile, 'package.json')) ?? '{}');
 const prior = manifest.dsh?.profile?.bundles ?? [];
@@ -46,7 +47,7 @@ await mkdir(home, { recursive: true });
 await mkdir(output, { recursive: true });
 const sources = new Map();
 const extras = [];
-for (const id of ['dsh-context-preview','dsh-loop-guide','dsh-task-flow']) {
+for (const id of ['dsh-context-preview','dsh-loop-guide','dsh-task-flow','dsh-workspace-defaults','dsh-cross-project']) {
   if (prior.includes(id) || has(id)) continue;
   sources.set(id, 'plugins/' + id + '/index.mjs');
   extras.push('    - id: ' + id + '\n      name: ./' + id + '.mjs');
@@ -54,6 +55,10 @@ for (const id of ['dsh-context-preview','dsh-loop-guide','dsh-task-flow']) {
 if (qwen) {
   sources.set('dsh-kit-transport-headers','transport/headers.mjs');
   extras.push('    - id: dsh-kit-transport-headers\n      name: ./dsh-kit-transport-headers.mjs');
+}
+if (process.platform === 'win32' && !prior.includes('dsh-shell-approval') && !has('dsh-shell-approval')) {
+  sources.set('dsh-shell-approval','plugins/dsh-shell-approval/dsh-shell-approval.mjs');
+  extras.push('    - id: dsh-shell-approval\n      name: ./dsh-shell-approval.mjs');
 }
 if (full && !has('workspace-chrome')) {
   extras.push(`    - id: workspace-chrome
@@ -67,6 +72,12 @@ if (full && !has('workspace-chrome')) {
 const marketBundle = full || prior.includes('@deepseek-ai/dsh-experimental-plugin-market-bundle');
 const settings = [];
 if (full) settings.push('# desktop profile');
+const computerUse = values['computer-use'] || (managed.includes('# Windows computer use') &&
+  prior.includes('@deepseek-ai/dsh-cua-bundle'));
+if (computerUse && !has('cua-windows')) {
+  const helper = await windowsHelper(home);
+  settings.push('# Windows computer use\n- id: cua-windows\n  config:\n    agentPreset: ptc\n    helperPath: ' + JSON.stringify(helper));
+}
 if (qwen) settings.push('# Qwen connection\n' + (await readFile(new URL('config/qwen.patch.yml', import.meta.url), 'utf8')).trimEnd());
 const catalog = 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json';
 if (!has('plugin-market')) {
@@ -86,6 +97,8 @@ const block = [begin, `# DSH_PPT_EXPORT_DIR: ${JSON.stringify(output)}`, `- id: 
         sandbox: read-only
         approval: ask
       workspace-write:
+        name: 工作区自动（推荐）
+        description: 保留沙箱。工作区内常规操作直接执行，跨项目文件操作自动审核，高风险或不确定时请你确认。
         sandbox: workspace-write
         approval: ask
       danger-full-access:
@@ -109,7 +122,7 @@ for (const [id, source] of sources) {
   files.set(path, code);
 }
 if (full) {
-  const active = await restoreDesktop(home);
+  const active = await restoreDesktop(home, values['computer-use']);
   if (!managed.includes('# desktop profile')) {
     await replace(join(profile, 'cordis.patch.yml'), desktopSettings(profilePatch, has), Boolean(profilePatch));
   }

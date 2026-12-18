@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 const root = import.meta.dirname;
@@ -38,6 +38,8 @@ export async function replace(file, body, backup = false) {
 // settings to the higher-priority home overlay or rewrite a user's selection.
 export function desktopSettings(patch, has) {
   const defaults = [];
+  if (!has('ui-settings')) defaults.push('- id: ui-settings\n  config:\n    enabled: true');
+  if (!has('ui-settings-account')) defaults.push('- id: ui-settings-account\n  config:\n    developerTools: true\n    usage: detailed');
   if (!has('ui-chat')) defaults.push('- id: ui-chat\n  config:\n    transcriptView: standard\n    performanceUsage: detailed');
   if (!has('subagent-codex')) defaults.push('- id: subagent-codex\n  config:\n    permissionMode: approve-for-me\n    reasoningEffort: medium');
   if (!defaults.length) return patch || '[]\n';
@@ -45,7 +47,7 @@ export function desktopSettings(patch, has) {
   return [base, ...defaults].filter(Boolean).join('\n') + '\n';
 }
 
-export function profileFor(manifest, packed) {
+export function profileFor(manifest, packed, computerUse = false) {
   const prior = manifest.dsh?.profile?.bundles ?? [];
   if (!Array.isArray(prior) || prior.some(n => typeof n !== 'string')) throw Error('无法识别 desktop 的 bundles');
   if (prior.includes('@deepseek-ai/dsh-subagent-codex'))
@@ -57,13 +59,46 @@ export function profileFor(manifest, packed) {
       throw Error('已有不同版本或来源，请先确认或使用独立目录 ' + id);
     deps[id] = spec;
   }
+  const enabled = new Set([...prior, ...bundles]);
+  if (computerUse) enabled.add('@deepseek-ai/dsh-cua-bundle');
   return { name: 'dsh-profile-desktop', ...manifest, private: true, dependencies: deps,
-    dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles: [...new Set([...prior, ...bundles])] } } };
+    dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles: [...enabled] } } };
 }
 
 function run(cwd, ...args) {
   execFileSync(process.execPath, args, { cwd, stdio: 'inherit', windowsHide: true,
     env: { ...process.env, npm_config_ignore_scripts: 'true', npm_config_audit: 'false', npm_config_fund: 'false' } });
+}
+
+// A DSH source checkout otherwise tries to build the Windows helper with dotnet publish.
+// Pin the official npm payload, including its side-by-side DLLs, outside the Profile.
+export async function windowsHelper(home) {
+  if (process.platform !== 'win32' || process.arch !== 'x64')
+    throw Error('--computer-use 当前仅支持 Windows x64。');
+  const version = '0.2.3-alpha.4';
+  const integrity = 'WSX38AnWtEPR0uJ2pDLR7gXlthoKuXVaEk5Nkgdxq3tSNsQ1J3xNAnqJZlzxMjqBzlzPfV1BD0jBbDCByoJjfQ==';
+  const archive = join(home, 'kit-packages');
+  await mkdir(archive, {recursive:true});
+  const pkg = join(archive, 'deepseek-ai-dsh-cua-windows-' + version + '.tgz');
+  if (!existsSync(pkg)) {
+    const npm = process.env.npm_execpath || join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
+    run(archive, npm, 'pack', '--ignore-scripts', '--silent', '@deepseek-ai/dsh-cua-windows@' + version);
+  }
+  const bytes = await readFile(pkg);
+  if (createHash('sha512').update(bytes).digest('base64') !== integrity)
+    throw Error('Windows 电脑操作组件包校验失败 ' + pkg);
+  const location = join(archive, 'cua-' + version);
+  if (!existsSync(location)) {
+    const temp = await mkdtemp(join(archive, 'cua-stage-'));
+    execFileSync(join(process.env.SystemRoot, 'System32', 'tar.exe'),
+      ['-xzf','-','-C',temp,'package/native/bin/win-x64'], { input:bytes, windowsHide:true });
+    await rename(temp, location);
+  }
+  const helper = join(location, 'package/native/bin/win-x64/dsh-cua-windows.exe');
+  if (createHash('sha256').update(await readFile(helper)).digest('hex') !==
+    '5bd04ec174441315f9a07bd143b764cb7f3a368cb8267a1848a27df4e9fcb378')
+    throw Error('Windows 电脑操作助手校验失败 ' + helper);
+  return helper;
 }
 
 async function pack(home) {
@@ -92,13 +127,13 @@ async function pack(home) {
 
 // DSH alpha.4 desktop uses a hoisted pnpm profile. Keep host peers external.
 // The original profile is never copied from the machine that built the kit.
-export async function restoreDesktop(home) {
+export async function restoreDesktop(home, computerUse = false) {
   const dir = join(home, 'profiles/desktop');
   const file = join(dir, 'package.json');
   const previous = await optional(file);
   const manifest = JSON.parse(previous ?? '{}');
   profileFor(manifest, {});
-  const next = profileFor(manifest, await pack(home));
+  const next = profileFor(manifest, await pack(home), computerUse);
   await mkdir(dir, { recursive: true });
   const create = async (name, body) => {
     const path = join(dir, name);

@@ -6,10 +6,14 @@
 
 ## 首次安装
 
+**另一台 Windows x64 机器要恢复本机的全部插件能力，请使用 `master` 分支。** 常规安装命令见下方。要同时启用 Qwen 和 Windows 电脑操作，请把最后一行换成 `npm run desktop -- --home $dshHome --qwen --computer-use`。安装后按[SSH 连接步骤](transport/README.md)配置现有模型服务器，再启动桌面端。
+
+完整配置含 13 个基础组件包和可选的第 14 个电脑操作组件。安装器会从 npm 获取同版本的 Windows 助手并校验完整性。目标机需要 Windows 自带的 `tar.exe`。首次操作应用仍需在 DSH 内授权。安装器不会复制原机器的账号、私钥、会话、已批准命令或应用授权。另需安装 Chrome 和已登录的本机 Codex。首次打开如有引导，请保留开发者工具和详细用量显示。
+
 使用 **Node.js 24.22.3**、Git 和 DSH Desktop。测试版本是 DSH `0.2.3-alpha.4`。先完全退出 DSH，包括托盘进程。下面的 PowerShell 命令新建独立配置，保留原来的对话、模型和插件不动。
 
 ```powershell
-git clone https://github.com/bigdogaaa/dsh_desktop-kit.git
+git clone --branch master https://github.com/bigdogaaa/dsh_desktop-kit.git
 Set-Location dsh_desktop-kit
 npm ci --ignore-scripts
 $dshHome = Join-Path $env:USERPROFILE '.dsh-kit'
@@ -52,7 +56,19 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 
 使用 Qwen4 直连时，点击输入框的模型名称，在推理强度菜单选择 Off、Low、High 或 Xhigh。默认 High。模板通过 `chat_template_kwargs.reasoning_effort` 和 `enable_thinking` 同时传递档位和开关。接入其他模型前请核对服务端支持的档位。
 
-新会话默认使用工作区写入。手动确认「自动审查」后，当前会话在后续步骤和工具调用中保留该选择。此模式退出工作区沙箱，交由 DSH 原生审查器逐次判断，仍可能需要人工确认。选择「完全访问」后，套件不会再强制切回工作区写入。要回到沙箱，请在权限菜单选择「工作区写入」。
+日常任务选 **工作区自动（推荐）**。它使用 DSH 原生 `workspace-write`，保留沙箱。常规读取、搜索、编辑和工作区命令不额外调用审核模型。插件安装沿用现有审包流程。
+
+跨项目时可以说“把同级项目 project-b 的 notes.md 里的草稿改成定稿”。非同级项目请给出完整文件路径或目标目录。[跨项目审核插件](plugins/dsh-cross-project/index.mjs) 只对本地原生 `write` 新建和 `read` 后的单处 `edit` 发起单次审核。当前会话使用 `inference-server` 时，审核模型核对本轮用户原话、目标和操作参数。只有明确的低风险决定才能自动放行。目录授权在文件工具取得沙箱策略后立即回收，不写入永久目录列表。
+
+覆盖文件、敏感操作、目标不明确或审核失败时需要确认。超出支持范围的操作保留原生沙箱处理，可能直接拒绝。识别到直接删除、安装软件和部分安全设置变更时也会请求确认。
+
+Windows 版的 [PowerShell 审批插件](plugins/dsh-shell-approval/index.mjs) 在原生 `pwsh` 申请越界时检查命令。普通命令照常执行。对支持的命令，DSH 用目标目录作为这一次进程的可写工作区，原会话权限不变。可以试着说“在同级项目 project-b 里用 PowerShell 新建 proof.txt，内容写 VERIFIED，再读取核对”。首次沙箱拒绝后可能看到一次带权限申请的重试。
+
+当前支持前台单条、参数明确的 `Get-Content`、`Get-ChildItem`、`Get-Item`、`Get-Location`、`Get-FileHash`、`Test-Path`、`Resolve-Path` 和不覆盖已有目标的 `New-Item`（目录或 txt、md、csv、tsv、rst、tex 文件）。只接受简单路径和参数。命令链、脚本、后台任务、安装、删除、其他可执行程序等保持原生权限流程。Windows 原生 ACL 沙箱主要限制写入，不能隔离所有读取和网络访问。
+
+未命中授权的候选命令交由当前 Qwen 审核，明确低风险才自动通过。需要人工判断时，在对话区选择“拒绝”“允许一次”“本次会话允许”或“始终允许”。高风险和授权范围不明时不提供记忆选项。成功执行后才记录授权，限相同来源项目、工作目录、目标目录和完整命令。会话授权仅在当前活动会话有效。永久授权保存在 `%USERPROFILE%\.dsh-shell-grants`，每条一个 JSON 文件，记录项目简称、命令名、时间和摘要。删除对应文件即可撤销，删除目录中的授权文件可全部撤销。不会保存命令正文或用户提问。
+
+手动选择「自动审查」会启用本版 DSH 原生 Auto，退出工作区沙箱并逐次审核。要恢复工作区沙箱，在权限菜单选「工作区自动（推荐）」。此设置不能约束具备宿主权限的第三方插件内部行为，命令风险提示也不能识别所有脚本副作用。
 
 | 位置 | 应具备的能力 |
 | --- | --- |
@@ -61,6 +77,7 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 | 打开文档或流程图 | Office 1.2.2、内置 Office 预览和 Mermaid 0.5.3 |
 | 插件页 → Codex 子智能体 | 搜索本机 Codex，选择模型、强度、权限。需要目标机器已安装并登录的 Codex。默认跟随本机模型目录，推理强度 medium，授权方式 approve-for-me |
 | 浏览器工具 | Chrome DevTools MCP 1.15.0，无头启动，使用独立浏览器目录。需先安装 Chrome |
+| 电脑操作 | 安装时传入 `--computer-use` 后，在支持电脑操作的模式中使用 Windows 原生工具。Windows 应用授权与 PowerShell 审批独立 |
 | 会话 | 标准视图、详细用量、任务清单、子任务回传和大段结果预览 |
 
 可用一个小任务验证。新建 CSV，加入 book、pen、book 三行，数量分别为 12、4、17。要求 DSH 只统计 book，用一页 PPT 报告总数，预览并检查后导出。应得到 29。更换机器后模型回复、性能、字体以及可见的 Codex 模型列表可能不同。
@@ -73,6 +90,9 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 | --- | --- |
 | [本机 Codex](plugins/dsh-local-codex/README.md) | 通过 DSH 子智能体服务注册 `subagent_codex`，通过插件配置页和 Typert API 读取本机 Codex 的模型列表。 |
 | [插件安装审批](plugins/dsh-reviewed-install/README.md) | 复用 DSH 插件市场、安装器、`plugin_vet` 和 `dsh-auto-review`，负责对话内的第三方插件安装。 |
+| [工作区默认策略](plugins/dsh-workspace-defaults/index.mjs) | 在工作区沙箱内保留常规工具执行，对可识别的高风险命令请求确认。 |
+| [跨项目文件审核](plugins/dsh-cross-project/index.mjs) | 对明确授权的文件操作申请一次临时目录权限。 |
+| [PowerShell 审核](plugins/dsh-shell-approval/index.mjs) | 使用独立进程沙箱和精确命令授权。安装器使用仓库内的预构建模块，无需另装全局审核插件。 |
 | [大段结果预览](plugins/dsh-context-preview/README.md) | 用原生会话存储保留长文本，给模型看首尾、缺失行号和完整文件路径。 |
 | [循环提醒](plugins/dsh-loop-guide/README.md) | 主会话连续代码异常或交替查询没有进展时，给出一次提示。 |
 | [长任务与分工](plugins/dsh-task-flow/README.md) | 协调原生清单和独立子会话，在代码工具内筛选数据，按工程提醒核对 PPT 交付条件。 |
@@ -87,30 +107,32 @@ $env:DSH_KIT_QWEN_API_KEY = Read-Host '模型服务 API Key' -MaskInput
 
 ## 权限行为与自测
 
-套件已移除工作区审批插件。升级时安装器会取消注册旧插件，保留原导出目录和文件。`export_file` 和 `export_pptx` 已下线。PPT 工作台仍可使用 `ppt_export`。工具调用按 DSH 权限设置处理。
+套件升级时取消注册旧版 `dsh-workspace-approval`，保留原导出目录和文件。当前使用上表的独立审核模块。`export_file` 和 `export_pptx` 已下线。PPT 工作台仍可使用 `ppt_export`。
 
 | 试什么 | 预期结果 |
 | --- | --- |
 | 让 DSH 读取当前工作区的一个文本文件 | 直接执行，工作区沙箱继续生效。 |
 | 让 DSH 加载已经安装的技能，或搜索已配置的插件目录 | 使用 DSH 查看工具，按当前权限设置审批。 |
 | 让 DSH **申请**安装一个第三方插件，然后在桌面审批卡里点「拒绝」 | 有风险或无法确认时出现审批卡。拒绝后不会安装。 |
-| 让 DSH 发起全权限命令的申请 | 走桌面人工审批。可用无副作用的输出命令测试，并在卡片上点「拒绝」。 |
+| 要求 DSH 在另一个项目中用 PowerShell 新建指定的文本文件 | 符合条件的 `New-Item` 可在目标沙箱中自动执行。命令链及真正的完全访问仍由人工确认。 |
 
 完整安装还提供 [对话内审包](plugins/dsh-reviewed-install/README.md)。原生市场搜索后，`install_reviewed_plugin` 对指定包执行静态审查和模型审核，仅明确允许的低风险安装可自动通过。此插件独立于工作区审批插件。
 
 ## 更新、回退与测试
 
-在仓库目录运行下列命令，使用首次安装的同一配置目录。默认分支 `master` 和此前的 `reviewed-install` 都可以直接升级。
+在仓库目录运行下列命令，使用首次安装的同一配置目录。旧版 `reviewed-install` 用户也请先切换到 `master`。请先提交或保存本地工作。
 
 ```powershell
-git pull --ff-only
+git fetch origin
+git switch master
+git pull --ff-only origin master
 npm ci --ignore-scripts
 $dshHome = Join-Path $env:USERPROFILE '.dsh-kit'
 npm run desktop -- --home $dshHome
 npm test
 ```
 
-安装器记住本工具包管理的 Qwen 配置与导出目录。完成后按原连接方式重启。更换仓库位置或 Node 路径后重跑安装以刷新 Chrome 工具路径。
+首次补装电脑操作时追加 `--computer-use`，需要补装 Qwen 时追加 `--qwen`。安装器保留本工具包管理的 Qwen 配置、已启用的电脑操作和导出目录。完成后按原连接方式重启。更换仓库位置或 Node 路径后重跑安装以刷新 Chrome 工具路径。
 
 - 首次使用独立目录时，退出后改回原启动方式即可恢复原环境。升级已有目录前建议备份整个 `DSH_HOME`。安装器会为有变动的主配置和已有 Profile 清单生成 `.bak`。恢复插件依赖时也需要使用对应版本的清单及锁文件。
 - `npm test` 检查安装器、连接参数和三个优化插件。SSH 桥测试见[传输说明](transport/README.md)。Codex 构建完成后运行 `node --test plugins/dsh-local-codex/test.mjs`。

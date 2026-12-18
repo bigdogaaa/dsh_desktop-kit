@@ -7,7 +7,7 @@
   },
   "scripts": {
     "desktop": "node install.mjs --desktop",
-    "test": "node --test install.test.mjs desktop.test.mjs plugins/dsh-context-preview/index.test.mjs plugins/dsh-loop-guide/index.test.mjs plugins/dsh-task-flow/*.test.mjs"
+    "test": "node --test install.test.mjs desktop.test.mjs plugins/dsh-context-preview/index.test.mjs plugins/dsh-loop-guide/index.test.mjs plugins/dsh-task-flow/*.test.mjs plugins/dsh-workspace-defaults/defaults.test.mjs plugins/dsh-cross-project/index.test.mjs plugins/dsh-shell-approval/index.test.mjs"
   },
   "dependencies": {
     "chrome-devtools-mcp": "1.15.0",

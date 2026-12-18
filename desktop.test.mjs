@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { test } from 'node:test';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { bundles, community, profileFor, desktopSettings } from './desktop.mjs';
+import { bundles, community, profileFor, desktopSettings, windowsHelper } from './desktop.mjs';
 import { connection } from './start.mjs';
 
 async function fixture(t) {
@@ -24,6 +24,9 @@ test('profile preserves other plugins and refuses provider conflicts or surprise
     'dsh-local-codex': 'file:../../kit-packages/dsh-local-codex-def.tgz' };
   const first = profileFor({},packed);
   assert.equal(bundles.length,13);
+  const withCua = profileFor(first, packed, true);
+  assert.deepEqual(withCua.dsh.profile.bundles, [...bundles, '@deepseek-ai/dsh-cua-bundle']);
+  assert.deepEqual(profileFor(withCua,packed), withCua);
   assert.deepEqual(first.dsh.profile.bundles,bundles);
   assert.deepEqual(first.dependencies,{...community,...packed});
   assert.deepEqual(profileFor(first,packed),first);
@@ -36,11 +39,23 @@ test('profile preserves other plugins and refuses provider conflicts or surprise
   assert.throws(()=>profileFor(prior,packed),/Codex/);
 });
 
+test('Windows helper refuses an altered cached archive before extraction', {
+  skip: process.platform !== 'win32' || process.arch !== 'x64'
+}, async t => {
+  const { home } = await fixture(t);
+  const dir = join(home, 'kit-packages');
+  await mkdir(dir);
+  await writeFile(join(dir, 'deepseek-ai-dsh-cua-windows-0.2.3-alpha.4.tgz'),'corrupt');
+  await assert.rejects(windowsHelper(home), /校验失败/);
+});
+
 test('desktop UI settings are seeded once and preserve user edits',()=>{
   const first=desktopSettings('# keep\n[]\n',()=>false);
   assert.doesNotMatch(first,/\[\]/);
   assert.match(first,/permissionMode: approve-for-me/);
   assert.match(first,/performanceUsage: detailed/);
+  assert.match(first,/developerTools: true/);
+  assert.match(first,/id: ui-settings\n  config:\n    enabled: true/);
   const edited=first.replace('medium','high');
   assert.equal(desktopSettings(edited,id=>edited.includes('- id: '+id)),edited);
 });

@@ -1,8 +1,8 @@
 # DSH Desktop Kit 维护交接
 
-更新于 2026-12-17。套件分支为 `master`，本轮改动基于 `442efea`。验证环境为 Windows 11 x64、Node.js 24.22.3 和 [DeepSeek Harness 0.2.3-alpha.4](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8)。
+更新于 2026-12-18。套件分支为 `master`，本轮改动基于 `6909009`。验证环境为 Windows 11 x64、Node.js 24.22.3 和 [DeepSeek Harness 0.2.3-alpha.4](https://github.com/deepseek-ai/deepseek-harness/tree/da0d9842537f4ce472691d53ad9467eaa5a0b0a8)。
 
-**下一步优先定位 Windows 电脑操作耗时。** 保留当前 Codex 子智能体，稍后单独升级。已有的桌面安装已完成本轮配置迁移，无须为这次交接重装。
+新机器请按 [README](README.md) 安装。2026-12-18 用干净源码目录和全新 Profile 构建，验证 Qwen 跨项目文件和 PowerShell 自动审核、后续未授权写入拦截，以及 Codex、Agent Teams、Office、Chrome 和 Windows 电脑操作工具注册。下方历史性能数据来自此前实验。
 
 ## 当前部署与本轮变更
 
@@ -11,10 +11,11 @@ DSH Desktop、Agent 运行时和设备操作都在 Windows 本机。Qwen4 FP8 �
 | 范围 | 当前行为 | 维护入口 |
 | --- | --- | --- |
 | Qwen 主会话 | 新会话默认 High，可选 Off、Low、High、Xhigh。通过 `chat_template_kwargs` 传递 `enable_thinking`、`reasoning_effort` 和 `preserve_thinking`。服务端全局默认值未改动 | [Qwen 模板](config/qwen.patch.yml) |
-| 会话权限 | 新会话默认 `workspace-write`。本会话选 Auto 后交给 DSH 原生审查。原插件曾在每步和执行工具前将 Auto 重置为工作区写入 | [安装器](install.mjs) |
-| 工作区审批 | 已移除 `dsh-workspace-approval`，不再额外拦截 Shell、限制插件管理操作或强制降级完全访问。独立的 [插件安装审查](plugins/dsh-reviewed-install/README.md) 仍保留 | [迁移测试](install.test.mjs) |
+| 会话权限 | 新会话默认 `workspace-write`。跨项目文件操作按次审核。手动选 Auto 后交给 DSH 原生审查 | [安装器](install.mjs) · [跨项目审核](plugins/dsh-cross-project/index.mjs) |
+| 工作区审批 | 新会话选「工作区自动（推荐）」。保留原生沙箱，常规调用不增加审核请求。对可识别的直接高风险 Shell 操作补一次确认，保留 DSH 自带审批及独立安装审查。可选的 restoreAutoBefore 为毫秒时间戳，仅用于恢复指定日期前选过 Auto 的旧会话。 | [工作区默认策略](plugins/dsh-workspace-defaults/index.mjs) |
 | 文件导出 | 旧工具 `export_file`、`export_pptx` 已下线。保留旧目录和文件，启动器继续传递 `DSH_PPT_EXPORT_DIR`。PPT 工作台有自己的 `ppt_export` | [启动器](start.mjs) |
-| Windows 电脑操作 | 本机已另行启用 `@deepseek-ai/dsh-cua-bundle`。套件的 13 个默认组件不含此可选项。新环境在插件页开启「自动电脑操作」，按应用授权 | [组件清单](desktop.mjs) |
+| PowerShell | 受支持的前台越界命令由目标工作区沙箱执行。仅对相同项目、工作目录和完整命令复用用户授权。高风险操作不记忆 | [审核源码](plugins/dsh-shell-approval/index.mjs) |
+| Windows 电脑操作 | `--computer-use` 在 13 个默认组件外启用 `@deepseek-ai/dsh-cua-bundle`，校验并解包官方 Windows x64 助手。应用授权仍在本机处理 | [组件清单](desktop.mjs) |
 
 迁移时先退出桌面并备份实际使用的 `DSH_HOME`。检查主目录的 `cordis.patch.yml` 和 `profiles/desktop` 下的清单与补丁。重跑安装器会替换套件标记区块，取消旧插件注册。手动安装的独立包或标记外的额外注册需要分别检查。旧的脚本文件单独留在磁盘上不会自动加载。仅拉取代码不会改变现有安装。
 
